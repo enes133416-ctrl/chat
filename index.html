@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TP / SL hesaplayıcı</title>
-<meta name="claude:search" content="Kaldıraçlı long ve short işlemler için take profit ve stop loss fiyatı hesaplayan sayfa. Giriş fiyatı, kaldıraç, yön ve yüzde girilir; TP ve SL fiyatları kuruşa (sente) yuvarlanmış olarak büyük gösterilir. Vadeli işlem, futures, kâr al zarar durdur hesaplayıcısı.">
+<meta name="claude:search" content="Kaldıraçlı long ve short işlemler için take profit ve stop loss fiyatı hesaplayan sayfa. Giriş fiyatı, kaldıraç, yön ve binde (‰) oranı girilir; TP ve SL fiyatları kuruşa (sente) yuvarlanmış olarak büyük gösterilir. Vadeli işlem, futures, kâr al zarar durdur hesaplayıcısı.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,600&display=swap" rel="stylesheet">
 <style>
@@ -66,7 +66,7 @@ input:focus-visible,button:focus-visible{outline:3px solid var(--slate);outline-
 <main class="band">
   <span class="tab">Vadeli işlem</span>
   <h1>TP ve SL fiyatın, kuruşu kuruşuna</h1>
-  <p class="lead">Giriş fiyatını, kaldıracı, yönü ve yüzdeyi gir; borsaya yazacağın take profit ve stop loss fiyatları en yakın kuruşa (0,01) yuvarlanmış olarak çıksın.</p>
+  <p class="lead">Giriş fiyatını, kaldıracı, yönü ve binde oranını gir; borsaya yazacağın take profit ve stop loss fiyatları en yakın kuruşa (0,01) yuvarlanmış olarak çıksın.</p>
 
   <div class="grid">
     <form id="f" autocomplete="off">
@@ -80,8 +80,8 @@ input:focus-visible,button:focus-visible{outline:3px solid var(--slate);outline-
           <input type="text" id="lev" inputmode="decimal" placeholder="örn. 10">
         </div>
         <div>
-          <label for="pct">Yüzde (%)</label>
-          <input type="text" id="pct" inputmode="decimal" placeholder="örn. 20">
+          <label for="pct">Binde (‰)</label>
+          <input type="text" id="pct" inputmode="decimal" placeholder="örn. 4">
         </div>
       </div>
       <div>
@@ -91,16 +91,16 @@ input:focus-visible,button:focus-visible{outline:3px solid var(--slate);outline-
           <button type="button" class="short" data-dir="short" aria-pressed="false">Short</button>
         </div>
       </div>
-      <label class="chk"><input type="checkbox" id="split"> SL için farklı bir yüzde kullan</label>
+      <label class="chk"><input type="checkbox" id="split"> SL için farklı bir binde kullan</label>
       <div id="slBox" hidden>
-        <label for="slpct">SL yüzdesi (%)</label>
-        <input type="text" id="slpct" inputmode="decimal" placeholder="örn. 10">
+        <label for="slpct">SL bindesi (‰)</label>
+        <input type="text" id="slpct" inputmode="decimal" placeholder="örn. 5">
       </div>
       <div>
-        <span class="lbl" id="modeL">Yüzde neyi ifade ediyor?</span>
+        <span class="lbl" id="modeL">Binde neyi ifade ediyor?</span>
         <div class="seg" role="group" aria-labelledby="modeL">
-          <button type="button" class="on" data-mode="roe" aria-pressed="true">Kâr/zarar (ROE)</button>
-          <button type="button" class="on" data-mode="price" aria-pressed="false">Fiyat hareketi</button>
+          <button type="button" class="on" data-mode="price" aria-pressed="true">Fiyat hareketi</button>
+          <button type="button" class="on" data-mode="roe" aria-pressed="false">Kâr/zarar (ROE)</button>
         </div>
         <p class="hint" id="modeHint"></p>
       </div>
@@ -129,7 +129,7 @@ input:focus-visible,button:focus-visible{outline:3px solid var(--slate);outline-
   </div>
 
   <div class="note">
-    <p><b>Nasıl hesaplanıyor?</b> “Kâr/zarar (ROE)” seçiliyken yüzde, marjinine göre kâr ya da zarardır: fiyat yüzde ÷ kaldıraç kadar hareket eder. Örnek: 10,41 giriş, 10x, long, %20 → fiyat %2 yükselir, TP = 10,6182 → <b>10,62</b>; SL = 10,2018 → <b>10,20</b>. Short'ta yönler ters döner. “Fiyat hareketi” seçiliyken yüzde doğrudan fiyata uygulanır, kaldıraç yalnızca ROE'yi göstermek için kullanılır.</p>
+    <p><b>Nasıl hesaplanıyor?</b> Binde 4 = ‰4 = %0,4. “Fiyat hareketi” seçiliyken binde doğrudan fiyata uygulanır. Örnek: 10,41 giriş, long, binde 4 → TP = 10,41 × 1,004 = 10,45164 → <b>10,45</b>; SL = 10,41 × 0,996 = 10,36836 → <b>10,37</b>. Short'ta yönler ters döner. Kaldıraç burada fiyatı değiştirmez, yalnızca ROE'yi (10x'te binde 4 → %4) ve tasfiye uyarısını hesaplamak için kullanılır. “Kâr/zarar (ROE)” seçiliyken binde, marjine göre kâr/zarardır ve fiyat binde ÷ kaldıraç kadar hareket eder.</p>
     <p>Sonuç tam kuruş değilse en yakın kuruşa yuvarlanır (0,005 ve üstü yukarı). Tasfiye fiyatı yaklaşıktır; borsanın bakım marjını ve ücretleri hesaba katılmaz.</p>
   </div>
 </main>
@@ -137,8 +137,8 @@ input:focus-visible,button:focus-visible{outline:3px solid var(--slate);outline-
 <script>
 {
 const $=id=>document.getElementById(id);
-const st={dir:'long',mode:'roe'};
-const KEY='tpsl-v1';
+const st={dir:'long',mode:'price'};
+const KEY='tpsl-v2';
 
 function num(s){
   s=String(s||'').trim().replace(/\s/g,'');
@@ -152,6 +152,7 @@ function cent(x){return Math.round(x*100+(x>=0?1e-7:-1e-7))/100}
 let sep=',';
 function fmt(x,d=2){return x.toFixed(d).replace('.',sep)}
 function exact(x){let s=x.toFixed(6).replace(/0+$/,'').replace(/\.$/,'');return s.replace('.',sep)}
+function pmTxt(x){return (x>0?'+':'')+fmt(x,3).replace(/[,.]?0+$/,'')+'‰'}
 function pctTxt(x){return (x>0?'+':'')+fmt(x,2).replace(/[,.]00$/,'')+'%'}
 
 function setPressed(attr,val){
@@ -163,10 +164,10 @@ function save(){
 }
 function load(){
   let o=null;try{o=JSON.parse(localStorage.getItem(KEY))}catch(e){}
-  if(!o)o={e:'10,41',l:'10',p:'20',s:'',sp:false,d:'long',m:'roe'};
+  if(!o)o={e:'10,41',l:'10',p:'4',s:'',sp:false,d:'long',m:'price'};
   $('entry').value=o.e||'';$('lev').value=o.l||'';$('pct').value=o.p||'';$('slpct').value=o.s||'';
   $('split').checked=!!o.sp;$('slBox').hidden=!o.sp;
-  st.dir=o.d==='short'?'short':'long';st.mode=o.m==='price'?'price':'roe';
+  st.dir=o.d==='short'?'short':'long';st.mode=o.m==='roe'?'roe':'price';
   setPressed('dir',st.dir);setPressed('mode',st.mode);
 }
 
@@ -180,34 +181,34 @@ function calc(){
   const raw=$('entry').value;
   sep=raw.includes('.')&&!raw.includes(',')?'.':',';
   $('modeHint').textContent=st.mode==='roe'
-    ?'Yüzde marjine göre kâr/zarardır; fiyat bunun kaldıraçta biri kadar hareket eder.'
-    :'Yüzde doğrudan fiyata uygulanır.';
+    ?'Binde, marjine göre kâr/zarardır; fiyat bunun kaldıraçta biri kadar hareket eder.'
+    :'Binde doğrudan fiyata uygulanır (binde 4 = %0,4).';
   const E=num(raw),L=num($('lev').value),P=num($('pct').value);
   const S=$('split').checked?num($('slpct').value):P;
   save();
   if(!raw.trim()&&!$('pct').value.trim())return clear('');
   if(!(E>0))return clear('Giriş fiyatı 0’dan büyük bir sayı olmalı (örn. 10,41).');
   if(!(L>=1))return clear('Kaldıraç en az 1 olmalı.');
-  if(!(P>0))return clear('Yüzde 0’dan büyük olmalı.');
-  if(!(S>0))return clear('SL yüzdesi 0’dan büyük olmalı.');
+  if(!(P>0))return clear('Binde 0’dan büyük olmalı (örn. 4).');
+  if(!(S>0))return clear('SL bindesi 0’dan büyük olmalı.');
   $('err').textContent='';
-  const k=st.mode==='roe'?L:1;           // fiyat hareketi = yüzde / k
+  const k=st.mode==='roe'?L:1;           // fiyat hareketi = binde / k
   const sgn=st.dir==='long'?1:-1;
-  const tpMove=P/k/100, slMove=S/k/100;
+  const tpMove=P/k/1000, slMove=S/k/1000;
   const tpX=E*(1+sgn*tpMove), slX=E*(1-sgn*slMove);
   const tp=cent(tpX), sl=cent(slX);
   const liq=E*(1-sgn/L);
   $('tp').textContent=tp>0?fmt(tp):'—';
   $('sl').textContent=sl>0?fmt(sl):'—';
   const roe=x=>((x-E)/E*sgn*L*100);
-  $('tpEx').textContent=tp>0?('Tam değer '+exact(tpX)+' · fiyat '+pctTxt((tp-E)/E*100)+' · ROE '+pctTxt(roe(tp))):'';
-  $('slEx').textContent=sl>0?('Tam değer '+exact(slX)+' · fiyat '+pctTxt((sl-E)/E*100)+' · ROE '+pctTxt(roe(sl))):'';
+  $('tpEx').textContent=tp>0?('Tam değer '+exact(tpX)+' · fiyat '+pmTxt((tp-E)/E*1000)+' · ROE '+pctTxt(roe(tp))):'';
+  $('slEx').textContent=sl>0?('Tam değer '+exact(slX)+' · fiyat '+pmTxt((sl-E)/E*1000)+' · ROE '+pctTxt(roe(sl))):'';
   const rd=(r,x)=>Math.abs(x-r)<1e-9?'tam kuruş':(r>x?'yukarı yuvarlandı':'aşağı yuvarlandı');
   $('tpChg').textContent=tp>0?rd(tp,tpX):'';
   $('slChg').textContent=sl>0?rd(sl,slX):'';
   let w='';
-  if(tp<=0)w='Short TP için yüzde çok yüksek: fiyat 0’ın altına düşemez.';
-  else if(sl<=0)w='SL fiyatı 0 veya altında; yüzdeyi düşür.';
+  if(tp<=0)w='Short TP için binde çok yüksek: fiyat 0’ın altına düşemez.';
+  else if(sl<=0)w='SL fiyatı 0 veya altında; bindeyi düşür.';
   else if(L>1&&(sgn>0?sl<=liq:sl>=liq))w='Dikkat: SL, yaklaşık tasfiye fiyatının ('+fmt(cent(liq))+') ötesinde. Pozisyon SL’ye varmadan tasfiye olabilir.';
   else if(Math.abs(tp-E)<0.005||Math.abs(sl-E)<0.005)w='Hareket bir kuruştan küçük; yuvarlanınca fiyat girişle aynı kalıyor.';
   $('warn').textContent=w;
