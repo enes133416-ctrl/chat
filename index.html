@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TP / SL hesaplayıcı</title>
+<meta name="claude:search" content="Kaldıraçlı long ve short işlemler için take profit ve stop loss fiyatı hesaplayan sayfa. Giriş fiyatı, kaldıraç, yön ve yüzde girilir; TP ve SL fiyatları kuruşa (sente) yuvarlanmış olarak büyük gösterilir. Vadeli işlem, futures, kâr al zarar durdur hesaplayıcısı.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,600&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: kısa, net, bir borsa terminalinin yanında açık duran bir hesap kartı.
+IDEA: haftalık ekonomi dergisinin tek grafikli kutusu; sonuç büyük, girişler sakin.
+PICTURE: SL – giriş – TP fiyatlarını dikey bir fiyat cetveli üzerinde gösteren canlı şerit.
+COLOUR and TYPE: beyaz zemin, mürekkep #121212, kırmızı #e3120b (SL), arduvaz #2e6f8e (TP), soluk panel #e3ecf0; Source Serif 4 + Inter.
+LAYOUT: üstte kırmızı sekme ve başlık; solda girişler, sağda büyük sonuçlar ve cetvel; 600px altında alt alta.
+*/
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#10191e);--ink:light-dark(#121212,#eef3f5);--mute:light-dark(#5b6670,#9fb0ba);
+--panel:light-dark(#e3ecf0,#18262e);--line:light-dark(#c9d6dc,#2a3a43);--red:light-dark(#e3120b,#ff5a4f);
+--slate:light-dark(#2e6f8e,#6fb3d4);--field:light-dark(#ffffff,#0c1418)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px);max-width:1240px;margin:0 auto}
+.tab{display:inline-block;background:var(--red);color:#fff;font-weight:600;font-size:14px;padding:4px 10px;margin-bottom:14px}
+h1{font:600 clamp(32px,5vw,48px)/1.05 "Source Serif 4",Georgia,serif;margin:0 0 10px;text-wrap:balance}
+.lead{color:var(--mute);max-width:62ch;margin:0 0 28px}
+.grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(20px,3vw,40px);border-top:2px solid var(--ink);padding-top:24px}
+form{display:grid;gap:18px;align-content:start}
+label,.lbl{display:block;font-weight:600;font-size:14px;margin-bottom:6px}
+input[type=text]{width:100%;font:500 18px Inter,sans-serif;padding:11px 12px;min-height:48px;border:1px solid var(--line);background:var(--field);color:var(--ink);border-radius:4px;font-variant-numeric:tabular-nums}
+input:focus-visible,button:focus-visible{outline:3px solid var(--slate);outline-offset:2px}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.seg{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:4px;overflow:hidden}
+.seg button{font:600 16px Inter,sans-serif;min-height:48px;border:0;background:var(--field);color:var(--ink);cursor:pointer}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed=true].long{background:var(--slate);color:#fff}
+.seg button[aria-pressed=true].short{background:var(--red);color:#fff}
+.seg button[aria-pressed=true].on{background:var(--ink);color:var(--bg)}
+.hint{font-size:13px;color:var(--mute);margin-top:6px}
+.chk{display:flex;gap:10px;align-items:center;font-weight:500;font-size:15px;min-height:44px;cursor:pointer}
+.chk input{width:20px;height:20px;accent-color:var(--slate)}
+.err{color:var(--red);font-size:14px;font-weight:500;min-height:1.2em}
+.out{background:var(--panel);padding:clamp(18px,2.5vw,28px);display:grid;grid-template-columns:minmax(0,1fr) 150px;gap:20px}
+.res{display:grid;gap:18px;align-content:start}
+.card{border-top:3px solid var(--slate);padding-top:10px}
+.card.sl{border-color:var(--red)}
+.card .k{font-weight:600;font-size:14px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.big{font:600 clamp(40px,7vw,64px)/1.05 "Source Serif 4",Georgia,serif;font-variant-numeric:tabular-nums;white-space:nowrap;margin:4px 0}
+.card.tp .big{color:var(--slate)}.card.sl .big{color:var(--red)}
+.meta{font-size:14px;color:var(--mute);font-variant-numeric:tabular-nums}
+.copy{font:600 14px Inter,sans-serif;min-height:44px;padding:0 16px;border:1px solid var(--ink);background:transparent;color:var(--ink);border-radius:4px;cursor:pointer}
+.ruler{position:relative;min-height:300px}
+.ruler svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.note{border-top:1px solid var(--line);margin-top:28px;padding-top:16px;font-size:14px;color:var(--mute);max-width:80ch}
+.note b{color:var(--ink)}
+.warn{background:var(--red);color:#fff;padding:10px 12px;font-size:14px;font-weight:500;border-radius:4px}
+.warn:empty{display:none}
+@media(max-width:820px){.grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:480px){.out{grid-template-columns:minmax(0,1fr)}.ruler{min-height:220px}}
+@media(prefers-reduced-motion:no-preference){.big{transition:color .2s}}
+</style>
+</head>
+<body>
+<main class="band">
+  <span class="tab">Vadeli işlem</span>
+  <h1>TP ve SL fiyatın, kuruşu kuruşuna</h1>
+  <p class="lead">Giriş fiyatını, kaldıracı, yönü ve yüzdeyi gir; borsaya yazacağın take profit ve stop loss fiyatları en yakın kuruşa (0,01) yuvarlanmış olarak çıksın.</p>
+
+  <div class="grid">
+    <form id="f" autocomplete="off">
+      <div>
+        <label for="entry">Giriş fiyatı (tutar)</label>
+        <input type="text" id="entry" inputmode="decimal" placeholder="örn. 10,41">
+      </div>
+      <div class="row2">
+        <div>
+          <label for="lev">Kaldıraç (x)</label>
+          <input type="text" id="lev" inputmode="decimal" placeholder="örn. 10">
+        </div>
+        <div>
+          <label for="pct">Yüzde (%)</label>
+          <input type="text" id="pct" inputmode="decimal" placeholder="örn. 20">
+        </div>
+      </div>
+      <div>
+        <span class="lbl" id="dirL">Yön</span>
+        <div class="seg" role="group" aria-labelledby="dirL">
+          <button type="button" class="long" data-dir="long" aria-pressed="true">Long</button>
+          <button type="button" class="short" data-dir="short" aria-pressed="false">Short</button>
+        </div>
+      </div>
+      <label class="chk"><input type="checkbox" id="split"> SL için farklı bir yüzde kullan</label>
+      <div id="slBox" hidden>
+        <label for="slpct">SL yüzdesi (%)</label>
+        <input type="text" id="slpct" inputmode="decimal" placeholder="örn. 10">
+      </div>
+      <div>
+        <span class="lbl" id="modeL">Yüzde neyi ifade ediyor?</span>
+        <div class="seg" role="group" aria-labelledby="modeL">
+          <button type="button" class="on" data-mode="roe" aria-pressed="true">Kâr/zarar (ROE)</button>
+          <button type="button" class="on" data-mode="price" aria-pressed="false">Fiyat hareketi</button>
+        </div>
+        <p class="hint" id="modeHint"></p>
+      </div>
+      <div class="err" id="err" role="alert"></div>
+    </form>
+
+    <section aria-live="polite">
+      <div class="out">
+        <div class="res">
+          <div class="card tp">
+            <div class="k"><span>Take profit (TP)</span><span id="tpChg"></span></div>
+            <div class="big" id="tp">—</div>
+            <div class="meta" id="tpEx"></div>
+          </div>
+          <div class="card sl">
+            <div class="k"><span>Stop loss (SL)</span><span id="slChg"></span></div>
+            <div class="big" id="sl">—</div>
+            <div class="meta" id="slEx"></div>
+          </div>
+          <div class="warn" id="warn"></div>
+          <div><button class="copy" id="copy" type="button">TP ve SL'yi kopyala</button> <span class="meta" id="copied"></span></div>
+        </div>
+        <div class="ruler" aria-hidden="true"><svg id="svg"></svg></div>
+      </div>
+    </section>
+  </div>
+
+  <div class="note">
+    <p><b>Nasıl hesaplanıyor?</b> “Kâr/zarar (ROE)” seçiliyken yüzde, marjinine göre kâr ya da zarardır: fiyat yüzde ÷ kaldıraç kadar hareket eder. Örnek: 10,41 giriş, 10x, long, %20 → fiyat %2 yükselir, TP = 10,6182 → <b>10,62</b>; SL = 10,2018 → <b>10,20</b>. Short'ta yönler ters döner. “Fiyat hareketi” seçiliyken yüzde doğrudan fiyata uygulanır, kaldıraç yalnızca ROE'yi göstermek için kullanılır.</p>
+    <p>Sonuç tam kuruş değilse en yakın kuruşa yuvarlanır (0,005 ve üstü yukarı). Tasfiye fiyatı yaklaşıktır; borsanın bakım marjını ve ücretleri hesaba katılmaz.</p>
+  </div>
+</main>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const st={dir:'long',mode:'roe'};
+const KEY='tpsl-v1';
+
+function num(s){
+  s=String(s||'').trim().replace(/\s/g,'');
+  if(!s)return NaN;
+  if(s.includes(',')&&s.includes('.'))s=s.replace(/\./g,'').replace(',','.');
+  else s=s.replace(',','.');
+  return /^-?\d*\.?\d+$/.test(s)?parseFloat(s):NaN;
+}
+// en yakın kuruşa yuvarla; kayan nokta hatasına karşı küçük tolerans
+function cent(x){return Math.round(x*100+(x>=0?1e-7:-1e-7))/100}
+let sep=',';
+function fmt(x,d=2){return x.toFixed(d).replace('.',sep)}
+function exact(x){let s=x.toFixed(6).replace(/0+$/,'').replace(/\.$/,'');return s.replace('.',sep)}
+function pctTxt(x){return (x>0?'+':'')+fmt(x,2).replace(/[,.]00$/,'')+'%'}
+
+function setPressed(attr,val){
+  document.querySelectorAll('[data-'+attr+']').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset[attr]===val)));
+}
+
+function save(){
+  try{localStorage.setItem(KEY,JSON.stringify({e:$('entry').value,l:$('lev').value,p:$('pct').value,s:$('slpct').value,sp:$('split').checked,d:st.dir,m:st.mode}))}catch(e){}
+}
+function load(){
+  let o=null;try{o=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+  if(!o)o={e:'10,41',l:'10',p:'20',s:'',sp:false,d:'long',m:'roe'};
+  $('entry').value=o.e||'';$('lev').value=o.l||'';$('pct').value=o.p||'';$('slpct').value=o.s||'';
+  $('split').checked=!!o.sp;$('slBox').hidden=!o.sp;
+  st.dir=o.d==='short'?'short':'long';st.mode=o.m==='price'?'price':'roe';
+  setPressed('dir',st.dir);setPressed('mode',st.mode);
+}
+
+function clear(msg){
+  ['tp','sl'].forEach(k=>{$(k).textContent='—';$(k+'Ex').textContent='';$(k+'Chg').textContent=''});
+  $('warn').textContent='';$('err').textContent=msg||'';$('svg').innerHTML='';last=null;
+}
+
+let last=null;
+function calc(){
+  const raw=$('entry').value;
+  sep=raw.includes('.')&&!raw.includes(',')?'.':',';
+  $('modeHint').textContent=st.mode==='roe'
+    ?'Yüzde marjine göre kâr/zarardır; fiyat bunun kaldıraçta biri kadar hareket eder.'
+    :'Yüzde doğrudan fiyata uygulanır.';
+  const E=num(raw),L=num($('lev').value),P=num($('pct').value);
+  const S=$('split').checked?num($('slpct').value):P;
+  save();
+  if(!raw.trim()&&!$('pct').value.trim())return clear('');
+  if(!(E>0))return clear('Giriş fiyatı 0’dan büyük bir sayı olmalı (örn. 10,41).');
+  if(!(L>=1))return clear('Kaldıraç en az 1 olmalı.');
+  if(!(P>0))return clear('Yüzde 0’dan büyük olmalı.');
+  if(!(S>0))return clear('SL yüzdesi 0’dan büyük olmalı.');
+  $('err').textContent='';
+  const k=st.mode==='roe'?L:1;           // fiyat hareketi = yüzde / k
+  const sgn=st.dir==='long'?1:-1;
+  const tpMove=P/k/100, slMove=S/k/100;
+  const tpX=E*(1+sgn*tpMove), slX=E*(1-sgn*slMove);
+  const tp=cent(tpX), sl=cent(slX);
+  const liq=E*(1-sgn/L);
+  $('tp').textContent=tp>0?fmt(tp):'—';
+  $('sl').textContent=sl>0?fmt(sl):'—';
+  const roe=x=>((x-E)/E*sgn*L*100);
+  $('tpEx').textContent=tp>0?('Tam değer '+exact(tpX)+' · fiyat '+pctTxt((tp-E)/E*100)+' · ROE '+pctTxt(roe(tp))):'';
+  $('slEx').textContent=sl>0?('Tam değer '+exact(slX)+' · fiyat '+pctTxt((sl-E)/E*100)+' · ROE '+pctTxt(roe(sl))):'';
+  const rd=(r,x)=>Math.abs(x-r)<1e-9?'tam kuruş':(r>x?'yukarı yuvarlandı':'aşağı yuvarlandı');
+  $('tpChg').textContent=tp>0?rd(tp,tpX):'';
+  $('slChg').textContent=sl>0?rd(sl,slX):'';
+  let w='';
+  if(tp<=0)w='Short TP için yüzde çok yüksek: fiyat 0’ın altına düşemez.';
+  else if(sl<=0)w='SL fiyatı 0 veya altında; yüzdeyi düşür.';
+  else if(L>1&&(sgn>0?sl<=liq:sl>=liq))w='Dikkat: SL, yaklaşık tasfiye fiyatının ('+fmt(cent(liq))+') ötesinde. Pozisyon SL’ye varmadan tasfiye olabilir.';
+  else if(Math.abs(tp-E)<0.005||Math.abs(sl-E)<0.005)w='Hareket bir kuruştan küçük; yuvarlanınca fiyat girişle aynı kalıyor.';
+  $('warn').textContent=w;
+  last=(tp>0&&sl>0)?{tp,sl}:null;
+  draw(E,tp,sl,L>1?liq:null);
+}
+
+const svg=$('svg');
+function draw(E,tp,sl,liq){
+  if(!svg.isConnected)return;
+  const W=svg.clientWidth,H=svg.clientHeight;
+  if(!W||!H||!(tp>0&&sl>0)){svg.innerHTML='';return}
+  const pts=[{v:tp,t:'TP',c:'var(--slate)'},{v:E,t:'Giriş',c:'var(--ink)'},{v:sl,t:'SL',c:'var(--red)'}];
+  let lo=Math.min(tp,sl,E),hi=Math.max(tp,sl,E);
+  const showLiq=liq&&liq>0&&Math.abs(liq-E)<=(hi-lo)*2.2;
+  if(showLiq){pts.push({v:liq,t:'Tasfiye',c:'var(--mute)',d:1});lo=Math.min(lo,liq);hi=Math.max(hi,liq)}
+  const pad=22,span=(hi-lo)||1,y=v=>pad+(hi-v)/span*(H-2*pad);
+  const x=36;
+  // etiketleri çakışmasın diye aralarına en az 34px koy
+  const ord=pts.map(p=>({...p,y:y(p.v)})).sort((a,b)=>a.y-b.y);
+  let prev=-1e9;ord.forEach(p=>{p.ly=Math.max(p.y,prev+34);prev=p.ly});
+  const over=prev-(H-pad);if(over>0)ord.forEach(p=>p.ly-=over);
+  const tpY=y(tp),eY=y(E),slY=y(sl);
+  let s=`<line x1="${x}" x2="${x}" y1="${pad-8}" y2="${H-pad+8}" stroke="var(--line)" stroke-width="2"/>`;
+  s+=`<rect x="${x-7}" y="${Math.min(tpY,eY)}" width="14" height="${Math.abs(eY-tpY)||1}" fill="var(--slate)" opacity=".85"/>`;
+  s+=`<rect x="${x-7}" y="${Math.min(slY,eY)}" width="14" height="${Math.abs(eY-slY)||1}" fill="var(--red)" opacity=".85"/>`;
+  ord.forEach(p=>{
+    s+=`<line x1="${x-12}" x2="${x+12}" y1="${p.y}" y2="${p.y}" stroke="${p.c}" stroke-width="2" ${p.d?'stroke-dasharray="3 3"':''}/>`;
+    s+=`<path d="M${x+14} ${p.y} L${x+24} ${p.ly}" stroke="${p.c}" fill="none" opacity=".5"/>`;
+    s+=`<text x="${x+28}" y="${p.ly-3}" font-size="13" font-weight="600" fill="${p.c}">${p.t}</text>`;
+    s+=`<text x="${x+28}" y="${p.ly+13}" font-size="13" fill="var(--ink)" style="font-variant-numeric:tabular-nums">${fmt(p.t==='Giriş'?p.v:cent(p.v))}</text>`;
+  });
+  svg.innerHTML=s;
+}
+const ro=new ResizeObserver(()=>calc());ro.observe($('svg'));
+
+document.querySelectorAll('[data-dir]').forEach(b=>b.addEventListener('click',()=>{st.dir=b.dataset.dir;setPressed('dir',st.dir);calc()}));
+document.querySelectorAll('[data-mode]').forEach(b=>b.addEventListener('click',()=>{st.mode=b.dataset.mode;setPressed('mode',st.mode);calc()}));
+$('split').addEventListener('change',()=>{$('slBox').hidden=!$('split').checked;calc()});
+$('f').addEventListener('input',calc);
+$('f').addEventListener('submit',e=>e.preventDefault());
+$('copy').addEventListener('click',async()=>{
+  if(!last){$('copied').textContent='Önce değerleri gir.';return}
+  const t='TP: '+fmt(last.tp)+'\nSL: '+fmt(last.sl);
+  try{await navigator.clipboard.writeText(t);$('copied').textContent='Kopyalandı.'}
+  catch(e){$('copied').textContent='Kopyalanamadı; değerleri elle seç.'}
+  setTimeout(()=>$('copied').textContent='',2000);
+});
+load();calc();
+}
+</script>
+</body>
+</html>
