@@ -46,6 +46,26 @@ Binance'te kaldıraç kademeleri (`leverageBracket`) ve komisyon oranları (`com
 
 > `.env` dosyası `.gitignore` içindedir, GitHub'a gönderilmez.
 
+## Bilgisayarsız: GitHub Actions'ta çalıştırma
+
+Bilgisayarınız yoksa raporu GitHub'ın sunucularında (telefondan bile) çalıştırabilirsiniz.
+
+1. **API anahtarını secret olarak ekleyin:** Repo → **Settings** → **Secrets and variables** →
+   **Actions** → **New repository secret**:
+   - `BINANCE_API_KEY` → API anahtarınız
+   - `BINANCE_API_SECRET` → secret anahtarınız
+2. **Çalıştırın:** Repo → **Actions** → **Binance kaldıraç & komisyon raporu** →
+   **Run workflow** → piyasa ve filtreyi seçin → **Run workflow**.
+3. **Sonuç:** Çalışma bitince sayfanın **Summary** kısmında tam tablo görünür.
+   CSV/JSON/Markdown dosyaları en altta **Artifacts → binance-rapor** içinden indirilir.
+
+> ⚠️ **Ülke engeli:** GitHub'ın sunucuları ABD'dedir ve Binance ABD'den gelen istekleri
+> engeller (HTTP 451). İş akışı önce bunu kontrol eder. Engellenirse, Binance'in desteklediği
+> bir ülkedeki bir proxy adresini `BINANCE_PROXY` secret'ı olarak ekleyin
+> (ör. `http://kullanici:sifre@host:port` veya `socks5h://kullanici:sifre@host:port`).
+> Proxy'ye güvenmeniz gerekir: istekler (API anahtarınızın başlığı dahil) ondan geçer.
+> Yine de anahtar yalnızca okuma izinli olduğu için işlem yapılamaz, para çekilemez.
+
 ## Kullanım
 
 ```bash

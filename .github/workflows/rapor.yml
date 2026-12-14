@@ -1,0 +1,114 @@
+name: Binance kaldıraç & komisyon raporu
+
+# Actions sekmesinden "Run workflow" ile elle çalıştırılır.
+on:
+  workflow_dispatch:
+    inputs:
+      markets:
+        description: "Taranacak piyasalar"
+        type: choice
+        default: "usdm coinm"
+        options:
+          - "usdm coinm"
+          - "usdm"
+          - "coinm"
+          - "usdm coinm margin"
+          - "margin"
+      only:
+        description: "Komisyon filtresi"
+        type: choice
+        default: "all"
+        options: [all, free, maker-free, taker-free, any-free, paid]
+      top:
+        description: "Sadece en yüksek kaldıraçlı ilk N (boş = hepsi)"
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  rapor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      BINANCE_API_KEY: ${{ secrets.BINANCE_API_KEY }}
+      BINANCE_API_SECRET: ${{ secrets.BINANCE_API_SECRET }}
+      BINANCE_PROXY: ${{ secrets.BINANCE_PROXY }}
+      MARKETS: ${{ inputs.markets }}
+      ONLY: ${{ inputs.only }}
+      TOP: ${{ inputs.top }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Bağımlılıkları kur
+        run: pip install -r requirements.txt "requests[socks]"
+
+      - name: Proxy ayarı (BINANCE_PROXY secret'ı varsa)
+        run: |
+          if [ -n "$BINANCE_PROXY" ]; then
+            echo "::add-mask::$BINANCE_PROXY"
+            echo "HTTPS_PROXY=$BINANCE_PROXY" >> "$GITHUB_ENV"
+            echo "Proxy kullanılacak."
+          else
+            echo "Proxy yok, doğrudan bağlanılacak."
+          fi
+
+      - name: Binance erişim kontrolü
+        run: |
+          code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 20 https://fapi.binance.com/fapi/v1/ping || true)
+          echo "fapi.binance.com HTTP $code"
+          if [ "$code" = "451" ] || [ "$code" = "403" ]; then
+            {
+              echo "## ❌ Binance bu sunucuya erişim vermiyor (HTTP $code)"
+              echo
+              echo "GitHub Actions sunucuları ABD'de ve Binance ABD'den gelen istekleri engelliyor."
+              echo "Çözüm: Binance'in desteklediği bir ülkedeki bir proxy adresini"
+              echo "\`BINANCE_PROXY\` adlı repo secret'ı olarak ekleyin"
+              echo "(ör. \`http://kullanici:sifre@host:port\` veya \`socks5h://kullanici:sifre@host:port\`)"
+              echo "ve iş akışını tekrar çalıştırın."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          if [ "$code" != "200" ]; then
+            echo "## ❌ Binance'e bağlanılamadı (HTTP $code)" >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+
+      - name: API anahtarı kontrolü
+        run: |
+          if [ -z "$BINANCE_API_KEY" ] || [ -z "$BINANCE_API_SECRET" ]; then
+            {
+              echo "## ❌ API anahtarı eksik"
+              echo
+              echo "Repo → Settings → Secrets and variables → Actions → New repository secret ile"
+              echo "\`BINANCE_API_KEY\` ve \`BINANCE_API_SECRET\` ekleyin (sadece okuma izinli anahtar)."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+
+      - name: Raporu oluştur
+        run: |
+          mkdir -p output
+          args=(--markets $MARKETS --only "$ONLY" -q --no-table
+                --csv output/rapor.csv --json output/rapor.json --md output/rapor.md)
+          if [ -n "$TOP" ]; then args+=(--top "$TOP"); fi
+          python -m binance_leverage "${args[@]}"
+
+      - name: Raporu özet sayfasına yaz
+        if: always()
+        run: |
+          if [ -f output/rapor.md ]; then cat output/rapor.md >> "$GITHUB_STEP_SUMMARY"; fi
+
+      - name: Dosyaları indir (CSV / JSON / Markdown)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: binance-rapor
+          path: output/
+          if-no-files-found: ignore
+          retention-days: 30
